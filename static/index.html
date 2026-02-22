@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoneyControl Loan Predictor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f6f8fb;
+            color: #1a1a1a;
+            margin: 0;
+        }
+
+        .mc-header {
+            background-color: #003057;
+        }
+
+        .mc-accent {
+            color: #00acc1;
+        }
+
+        .mc-bg-accent {
+            background-color: #00acc1;
+        }
+
+        .card {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        #fallback-ui {
+            display: none;
+            padding: 40px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+    <div id="fallback-ui">
+        <h1 style="color: #dc2626; font-weight: 800; font-size: 24px;">Application Error</h1>
+        <p id="error-desc"
+            style="margin: 20px 0; color: #4b5563; font-family: monospace; background: #f3f4f6; padding: 15px; border-radius: 8px;">
+        </p>
+        <button onclick="window.location.reload()"
+            style="padding: 10px 20px; background: #2563eb; color: white; border: none; border-radius: 5px; cursor: pointer;">Reload
+            Application</button>
+    </div>
+
+    <script type="text/babel">
+        const { useState, useEffect, Component } = React;
+
+        // REAL Class-based Error Boundary (Essential for catching render errors)
+        class ErrorBoundary extends Component {
+            constructor(props) {
+                super(props);
+                this.state = { hasError: false, error: null };
+            }
+            static getDerivedStateFromError(error) {
+                return { hasError: true, error };
+            }
+            componentDidCatch(error, errorInfo) {
+                console.error("React Crash:", error, errorInfo);
+            }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="p-10 text-center max-w-2xl mx-auto mt-20 card border-2 border-red-500">
+                            <h1 className="text-2xl font-black text-red-600 mb-4">UI Render Crash</h1>
+                            <p className="text-slate-600 mb-6">A critical error occurred while displaying the results.</p>
+                            <pre className="text-xs bg-slate-100 p-4 rounded text-left overflow-auto mb-6 text-red-500">
+                                {this.state.error?.toString()}
+                            </pre>
+                            <button onClick={() => window.location.reload()} className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold">Try Again</button>
+                        </div>
+                    );
+                }
+                return this.props.children;
+            }
+        }
+
+        function App() {
+            const [formData, setFormData] = useState({
+                name: '', gender: 'Male', married: 'Yes', dependents: '0',
+                education: 'Graduate', employment_type: 'Salaried',
+                monthly_income: 50000, existing_emi: 0,
+                loan_amount: 1000000, loan_term_years: 20,
+                cibil_score: 750, property_area: 'Urban'
+            });
+
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState(null);
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                setError(null);
+                setResult(null);
+
+                try {
+                    const response = await fetch('./predict', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.detail || `Server Error: ${response.status}`);
+                    }
+
+                    setResult(data);
+                } catch (err) {
+                    console.error("Submission Error:", err);
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, [result, loading]);
+
+            return (
+                <div className="min-h-screen flex flex-col bg-[#f0f4f8]">
+                    <header className="mc-header py-4 px-6 text-white flex items-center justify-between shadow-lg">
+                        <div className="flex items-center gap-2">
+                            <div className="bg-cyan-500 p-1 rounded">
+                                <i data-lucide="shield-check" className="w-6 h-6"></i>
+                            </div>
+                            <span className="font-extrabold text-xl tracking-tighter">MONEYCONTROL <span className="font-light">PREDICT</span></span>
+                        </div>
+                    </header>
+
+                    <main className="flex-1 p-6 md:p-12 max-w-6xl mx-auto w-full">
+                        <div className="mb-8">
+                            <h1 className="text-3xl font-black text-slate-800 tracking-tight">Loan Eligibility Calculator</h1>
+                            <p className="text-slate-500 font-medium mt-1 uppercase text-xs tracking-widest">Powered by Real-Time ML Inference</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <div className="lg:col-span-2">
+                                <form onSubmit={handleSubmit} className="card p-8 space-y-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase">Applicant Name</label>
+                                            <input name="name" value={formData.name} onChange={handleChange} className="input-field" placeholder="E.g. John Doe" required />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase">Monthly Income (₹)</label>
+                                            <input type="number" name="monthly_income" value={formData.monthly_income} onChange={handleChange} className="input-field" required />
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase">Existing EMIs (₹)</label>
+                                            <input type="number" name="existing_emi" value={formData.existing_emi} onChange={handleChange} className="input-field" />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase">CIBIL Score</label>
+                                            <input type="number" name="cibil_score" value={formData.cibil_score} onChange={handleChange} className="input-field" min="300" max="900" />
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase">Loan Amount (₹)</label>
+                                            <input type="number" name="loan_amount" value={formData.loan_amount} onChange={handleChange} className="input-field" required />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase">Tenure (Years)</label>
+                                            <select name="loan_term_years" value={formData.loan_term_years} onChange={handleChange} className="input-field">
+                                                {[5, 10, 15, 20, 25, 30].map(yr => <option key={yr} value={yr}>{yr} Years</option>)}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button type="submit" disabled={loading} className="w-full py-4 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg font-black text-lg shadow-lg active:scale-95 transition-all">
+                                        {loading ? 'CALCULATING...' : 'CHECK LOAN ELIGIBILITY'}
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div className="lg:col-span-1">
+                                {error && (
+                                    <div className="bg-red-50 border-2 border-red-100 p-6 rounded-xl text-red-600">
+                                        <p className="font-black mb-2 flex items-center gap-2">
+                                            <i data-lucide="circle-alert" className="w-5 h-5"></i> CALCULATION ERROR
+                                        </p>
+                                        <p className="text-xs font-mono">{error}</p>
+                                    </div>
+                                )}
+
+                                {result ? (
+                                    <div className={`card p-8 border-t-8 shadow-2xl ${result.approved ? 'border-teal-500' : 'border-rose-500 animate-pulse'}`}>
+                                        <div className="mb-6">
+                                            <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Result Status</p>
+                                            <h2 className={`text-4xl font-black ${result.approved ? 'text-teal-700' : 'text-rose-700'}`}>
+                                                {result.status || "UNKNOWN"}
+                                            </h2>
+                                        </div>
+
+                                        {result.approved && (
+                                            <div className="space-y-5">
+                                                <div className="p-4 bg-slate-50 rounded-lg">
+                                                    <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Max Eligible Loan</p>
+                                                    <p className="text-3xl font-black text-slate-800">₹{(Number(result.eligible_amount) || 0).toLocaleString('en-IN')}</p>
+                                                </div>
+                                                <div className="p-4 bg-slate-50 rounded-lg">
+                                                    <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Monthly Installment (EMI)</p>
+                                                    <p className="text-2xl font-black text-slate-600">₹{(Number(result.max_emi) || 0).toLocaleString('en-IN')}</p>
+                                                </div>
+                                                <p className="text-[10px] text-slate-500 italic text-center">
+                                                    Approval probability: {(Number(result.probability) * 100).toFixed(0)}%
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        {!result.approved && (
+                                            <div className="p-4 bg-rose-50 text-rose-800 rounded-lg text-xs leading-relaxed font-bold">
+                                                Your current financial profile does not meet our minimum automated eligibility criteria. Try reducing the loan amount.
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : !loading && !error && (
+                                    <div className="card p-12 text-center opacity-20 border-dashed border-2 border-slate-300">
+                                        <i data-lucide="pie-chart" className="w-16 h-16 mx-auto mb-4"></i>
+                                        <p className="text-xs font-bold">READY FOR ANALYSIS</p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ErrorBoundary><App /></ErrorBoundary>);
+    </script>
+</body>
+
+</html>
